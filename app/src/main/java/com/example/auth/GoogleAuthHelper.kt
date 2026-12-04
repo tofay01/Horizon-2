@@ -34,6 +34,9 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -41,6 +44,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Co
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -188,14 +192,35 @@ fun onGoogleSignInClicked(
         onAuthError("Firebase is not configured in this build.")
         return
     }
-    if (credentialManager == null) {
-        onAuthError("Google Credential Manager is unavailable on this device.")
+    val activity = context as? Activity ?: run {
+        onAuthError("Activity context required for Google Sign-In.")
         return
     }
-    val clientId = resolveDefaultWebClientId(context) ?: run {
-        onAuthError("Google Sign-In is not configured (missing google-services.json).")
+
+    suspend fun launchWebGoogleFallback() {
+        val provider = OAuthProvider.newBuilder("google.com").build()
+        val pending = Firebase.auth.pendingAuthResult
+        if (pending != null) {
+            pending.await()
+        } else {
+            Firebase.auth.startActivityForSignInWithProvider(activity, provider).await()
+        }
+    }
+
+    val clientId = resolveDefaultWebClientId(context)
+    if (credentialManager == null || clientId == null) {
+        scope.launch {
+            try {
+                launchWebGoogleFallback()
+                onAuthSuccess()
+            } catch (e: Exception) {
+                Log.e(AUTH_TAG, "Google web fallback sign-in failed", e)
+                onAuthError(e.localizedMessage ?: "Google Sign-In failed")
+            }
+        }
         return
     }
+
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
     val request = GetCredentialRequest.Builder()
         .addCredentialOption(signInOption)
@@ -203,8 +228,6 @@ fun onGoogleSignInClicked(
 
     scope.launch {
         try {
-            val activity = context as? Activity
-                ?: throw IllegalStateException("Context is not an Activity")
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
@@ -216,6 +239,33 @@ fun onGoogleSignInClicked(
         } catch (e: GetCredentialCancellationException) {
             Log.w(AUTH_TAG, "Google Sign-In cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
+        } catch (e: GetCredentialUnsupportedException) {
+            Log.w(AUTH_TAG, "CredentialManager unsupported on this device, using web fallback", e)
+            try {
+                launchWebGoogleFallback()
+                onAuthSuccess()
+            } catch (fallbackError: Exception) {
+                Log.e(AUTH_TAG, "Google web fallback sign-in failed", fallbackError)
+                onAuthError(fallbackError.localizedMessage ?: "Google Sign-In failed")
+            }
+        } catch (e: GetCredentialProviderConfigurationException) {
+            Log.w(AUTH_TAG, "CredentialManager provider missing, using web fallback", e)
+            try {
+                launchWebGoogleFallback()
+                onAuthSuccess()
+            } catch (fallbackError: Exception) {
+                Log.e(AUTH_TAG, "Google web fallback sign-in failed", fallbackError)
+                onAuthError(fallbackError.localizedMessage ?: "Google Sign-In failed")
+            }
+        } catch (e: NoCredentialException) {
+            Log.w(AUTH_TAG, "No CredentialManager credentials found, using web fallback", e)
+            try {
+                launchWebGoogleFallback()
+                onAuthSuccess()
+            } catch (fallbackError: Exception) {
+                Log.e(AUTH_TAG, "Google web fallback sign-in failed", fallbackError)
+                onAuthError(fallbackError.localizedMessage ?: "Google Sign-In failed")
+            }
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "Google Sign-In failed")
