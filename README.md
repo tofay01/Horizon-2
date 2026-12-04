@@ -69,6 +69,7 @@ This repository includes `.github/workflows/android.yml`. Every push to `main` o
 
 ## Firebase Notes
 
+- `app/google-services.json` is omitted during GitHub export for security. The APK still compiles via GitHub Actions, and to enable Google Sign-In & Firestore on your own build, download `google-services.json` from your Firebase Console and place it in `app/google-services.json`.
 - Ensure your release or local debug SHA-1 fingerprint is registered in your Firebase project (`app/google-services.json`) for Google Sign-In to succeed on physical devices.
 - To deploy Firestore rules:
   ```bash
