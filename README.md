@@ -37,14 +37,18 @@
 
 ## Building Locally (After Cloning from GitHub)
 
-### 1. Restore the Debug Keystore
-`debug.keystore` is excluded from Git by `.gitignore`, while `debug.keystore.base64` is included so the project builds out of the box:
+### 1. Create or Restore the Debug Keystore
+`debug.keystore` is excluded from Git by `.gitignore`. If `debug.keystore.base64` is present, decode it; otherwise generate a local debug keystore with `keytool`:
 
-- **macOS / Linux**:
+- **Generate with `keytool` (recommended if `debug.keystore.base64` is absent)**:
+  ```bash
+  keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+  ```
+- **Or decode `debug.keystore.base64` (macOS / Linux)**:
   ```bash
   base64 -d debug.keystore.base64 > debug.keystore
   ```
-- **Windows (PowerShell)**:
+- **Or decode on Windows (PowerShell)**:
   ```powershell
   [Convert]::FromBase64String((Get-Content debug.keystore.base64 -Raw)) | Set-Content -Encoding Byte debug.keystore
   ```
