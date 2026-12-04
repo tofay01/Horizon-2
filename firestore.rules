@@ -1,0 +1,236 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Entity Validation Helpers
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'city', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'displayName', 'city', 'bio', 'avatarUrl', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.city is string && data.city.size() >= 0 && data.city.size() <= 50 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 250)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll(['sellerId', 'sellerName', 'title', 'description', 'price', 'currency', 'category', 'condition', 'city', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['sellerId', 'sellerName', 'title', 'description', 'price', 'currency', 'category', 'condition', 'city', 'status', 'imageData', 'createdAt', 'updatedAt']) &&
+             data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 60 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 1000 &&
+             data.price is number && data.price >= 0 && data.price <= 10000000 &&
+             data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10 &&
+             data.category in ['FURNITURE', 'ELECTRONICS', 'FASHION', 'HOME_TOOLS', 'SMALL_BUSINESS'] &&
+             data.condition in ['NEW', 'USED', 'HANDMADE'] &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 50 &&
+             data.status in ['ACTIVE', 'SOLD'] &&
+             (!('imageData' in data) || (data.imageData is string && data.imageData.size() <= 350000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll(['listingId', 'listingTitle', 'listingPrice', 'listingCity', 'buyerId', 'buyerName', 'sellerId', 'sellerName', 'participantIds', 'lastMessage', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['listingId', 'listingTitle', 'listingPrice', 'listingCity', 'buyerId', 'buyerName', 'sellerId', 'sellerName', 'participantIds', 'lastMessage', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+             isValidId(data.listingId) &&
+             data.listingTitle is string && data.listingTitle.size() >= 1 && data.listingTitle.size() <= 100 &&
+             data.listingPrice is number && data.listingPrice >= 0 && data.listingPrice <= 10000000 &&
+             data.listingCity is string && data.listingCity.size() >= 1 && data.listingCity.size() <= 50 &&
+             isValidId(data.buyerId) &&
+             data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 60 &&
+             isValidId(data.sellerId) &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 60 &&
+             data.participantIds is list && data.participantIds.size() == 2 &&
+             data.buyerId in data.participantIds && data.sellerId in data.participantIds &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data, conversationId) {
+      return data.keys().hasAll(['conversationId', 'senderId', 'senderName', 'participantIds', 'text', 'createdAt']) &&
+             data.keys().hasOnly(['conversationId', 'senderId', 'senderName', 'participantIds', 'text', 'createdAt']) &&
+             data.conversationId == conversationId &&
+             isValidId(data.senderId) &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.participantIds is list && data.participantIds.size() == 2 &&
+             (data.participantIds[0] is string) && (data.participantIds[1] is string) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['reviewerId', 'reviewerName', 'targetUserId', 'rating', 'visibility', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['reviewerId', 'reviewerName', 'targetUserId', 'rating', 'comment', 'visibility', 'createdAt', 'updatedAt']) &&
+             isValidId(data.reviewerId) &&
+             data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 60 &&
+             isValidId(data.targetUserId) &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             (!('comment' in data) || (data.comment is string && data.comment.size() <= 300)) &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 1. Public Marketplace Profiles (No PII)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'city', 'bio', 'avatarUrl', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 2. Marketplace Listings
+    match /listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) &&
+                    (existing().status == 'ACTIVE' || existing().sellerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'ACTIVE' || resource.data.sellerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidListing(incoming()) &&
+                       incoming().sellerId == request.auth.uid &&
+                       incoming().status == 'ACTIVE';
+
+      allow update: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidListing(incoming()) &&
+                       existing().sellerId == request.auth.uid &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'description', 'price', 'currency', 'category',
+                         'condition', 'city', 'status', 'imageData', 'sellerName', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(listingId) && existing().sellerId == request.auth.uid;
+    }
+
+    // 3. Direct Conversations & Messages
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) &&
+                    request.auth.uid in existing().participantIds;
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid in resource.data.participantIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       incoming().buyerId == request.auth.uid &&
+                       incoming().sellerId != request.auth.uid &&
+                       request.auth.uid in incoming().participantIds &&
+                       exists(/databases/$(database)/documents/listings/$(incoming().listingId)) &&
+                       get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.sellerId == incoming().sellerId;
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       request.auth.uid in existing().participantIds &&
+                       incoming().listingId == existing().listingId &&
+                       incoming().buyerId == existing().buyerId &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) &&
+                      request.auth.uid in existing().participantIds;
+
+        allow list: if isSignedIn() && isValidId(conversationId) &&
+                       request.auth.uid in resource.data.participantIds;
+
+        allow create: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming(), conversationId) &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().participantIds &&
+                         existsAfter(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         request.auth.uid in getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 4. User Ratings & Reviews
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) &&
+                    (existing().visibility == 'PUBLIC' ||
+                     existing().reviewerId == request.auth.uid ||
+                     existing().targetUserId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.visibility == 'PUBLIC' ||
+                      resource.data.reviewerId == request.auth.uid ||
+                      resource.data.targetUserId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       isValidReview(incoming()) &&
+                       incoming().reviewerId == request.auth.uid &&
+                       incoming().targetUserId != request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       isValidReview(incoming()) &&
+                       existing().reviewerId == request.auth.uid &&
+                       incoming().reviewerId == existing().reviewerId &&
+                       incoming().targetUserId == existing().targetUserId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'reviewerName', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(reviewId) && existing().reviewerId == request.auth.uid;
+    }
+  }
+}

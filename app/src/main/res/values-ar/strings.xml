@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Horizon</string>
+    <string name="tagline">سوق منطقتك في مكان واحد — بِع واشترِ بكل ثقة</string>
+    <string name="sign_in_with_google">تسجيل الدخول بحساب Google</string>
+    <string name="nav_explore">السوق</string>
+    <string name="nav_publish">أضف منتجاً</string>
+    <string name="nav_chats">الرسائل</string>
+    <string name="nav_profile">حسابي</string>
+    <string name="search_hint">ابحث عن أثاث، هواتف، ملابس، منتجات...</string>
+    <string name="currency_label">ر.س</string>
+    <string name="error_generic">حدث خطأ غير متوقع، حاول مرة أخرى.</string>
+</resources>

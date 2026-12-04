@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public marketplace profile for buyers and sellers (no PII stored).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID." },
+        "displayName": { "type": "string", "description": "Display name shown on listings and chats." },
+        "city": { "type": "string", "description": "Primary city for local buying and selling." },
+        "bio": { "type": "string", "description": "Optional short bio for sellers/small businesses." },
+        "avatarUrl": { "type": "string", "description": "Optional Google profile photo URL." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "city", "createdAt", "updatedAt"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Marketplace product listing posted by a seller.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "description": "UID of the seller." },
+        "sellerName": { "type": "string", "description": "Denormalized display name of the seller." },
+        "title": { "type": "string", "description": "Product title." },
+        "description": { "type": "string", "description": "Product details and condition notes." },
+        "price": { "type": "number", "description": "Product price." },
+        "currency": { "type": "string", "description": "Currency symbol or code." },
+        "category": { "type": "string", "enum": ["FURNITURE", "ELECTRONICS", "FASHION", "HOME_TOOLS", "SMALL_BUSINESS"] },
+        "condition": { "type": "string", "enum": ["NEW", "USED", "HANDMADE"] },
+        "city": { "type": "string", "description": "City where the item is located." },
+        "status": { "type": "string", "enum": ["ACTIVE", "SOLD"] },
+        "imageData": { "type": "string", "description": "Optional compressed Base64 JPEG image string." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["sellerId", "sellerName", "title", "description", "price", "currency", "category", "condition", "city", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct messaging thread between a buyer and a seller about a listing.",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string", "description": "Referenced listing ID." },
+        "listingTitle": { "type": "string", "description": "Denormalized listing title." },
+        "listingPrice": { "type": "number", "description": "Denormalized listing price." },
+        "listingCity": { "type": "string", "description": "Denormalized listing city." },
+        "buyerId": { "type": "string", "description": "UID of the buyer." },
+        "buyerName": { "type": "string", "description": "Display name of the buyer." },
+        "sellerId": { "type": "string", "description": "UID of the seller." },
+        "sellerName": { "type": "string", "description": "Display name of the seller." },
+        "participantIds": { "type": "array", "description": "Two-element list [buyerId, sellerId]." },
+        "lastMessage": { "type": "string", "description": "Preview of the latest message." },
+        "lastSenderId": { "type": "string", "description": "UID of the sender of the latest message." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["listingId", "listingTitle", "listingPrice", "listingCity", "buyerId", "buyerName", "sellerId", "sellerName", "participantIds", "lastMessage", "lastSenderId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message in a buyer-seller conversation.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "description": "Parent conversation ID." },
+        "senderId": { "type": "string", "description": "UID of the sender." },
+        "senderName": { "type": "string", "description": "Display name of the sender." },
+        "participantIds": { "type": "array", "description": "Denormalized [buyerId, sellerId] for flat rule checks." },
+        "text": { "type": "string", "description": "Message body." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["conversationId", "senderId", "senderName", "participantIds", "text", "createdAt"]
+    },
+    "UserReview": {
+      "title": "UserReview",
+      "description": "Credibility rating and comment between marketplace users.",
+      "type": "object",
+      "properties": {
+        "reviewerId": { "type": "string", "description": "UID of the reviewer." },
+        "reviewerName": { "type": "string", "description": "Display name of the reviewer." },
+        "targetUserId": { "type": "string", "description": "UID of the user being rated." },
+        "rating": { "type": "integer", "description": "Star rating from 1 to 5." },
+        "comment": { "type": "string", "description": "Optional feedback comment." },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["reviewerId", "reviewerName", "targetUserId", "rating", "visibility", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public buyer/seller profiles."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Marketplace product listings across categories and cities."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Buyer-seller chat threads tied to a listing."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages within a buyer-seller conversation."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/UserReview" },
+      "description": "User credibility ratings and reviews."
+    }
+  }
+}

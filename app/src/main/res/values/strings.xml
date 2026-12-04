@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Horizon</string>
+    <string name="tagline">Votre marché local de proximité — achetez et vendez en toute confiance</string>
+    <string name="sign_in_with_google">Continuer avec Google</string>
+    <string name="nav_explore">Marché</string>
+    <string name="nav_publish">Publier</string>
+    <string name="nav_chats">Messages</string>
+    <string name="nav_profile">Profil</string>
+    <string name="search_hint">Rechercher meubles, téléphones, vêtements...</string>
+    <string name="currency_label">SAR</string>
+    <string name="error_generic">Une erreur inattendue est survenue. Veuillez réessayer.</string>
+</resources>
