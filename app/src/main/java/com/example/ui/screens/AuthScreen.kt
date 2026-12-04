@@ -60,23 +60,28 @@ fun AuthScreen(
     onAuthSuccess: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     modifier: Modifier = Modifier,
+    firebaseReady: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val strings = LocalAppStrings.current
     val currentLanguage = LocalAppLanguage.current
 
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope,
-        )
+    LaunchedEffect(firebaseReady, credentialManager) {
+        if (firebaseReady && credentialManager != null) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope,
+            )
+        }
     }
 
     Box(
@@ -179,7 +184,11 @@ fun AuthScreen(
                     .padding(top = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (errorMessage != null) {
+                val displayNotice = when {
+                    !firebaseReady -> strings.firebaseNotConfiguredNotice
+                    else -> errorMessage
+                }
+                if (displayNotice != null) {
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer
@@ -189,7 +198,7 @@ fun AuthScreen(
                             .padding(bottom = 12.dp),
                     ) {
                         Text(
-                            text = errorMessage ?: "",
+                            text = displayNotice,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.padding(12.dp),
@@ -198,6 +207,7 @@ fun AuthScreen(
                 }
 
                 GoogleSignInButton(
+                    enabled = firebaseReady,
                     onAuthSuccess = {
                         errorMessage = null
                         onAuthSuccess()

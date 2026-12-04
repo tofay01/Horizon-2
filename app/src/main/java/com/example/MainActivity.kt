@@ -52,6 +52,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.auth.isFirebaseInitialized
 import com.example.auth.signOutUser
 import com.example.data.MarketplaceRepository
 import com.example.ui.MarketplaceViewModel
@@ -129,20 +130,33 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppContent(onSelectLanguage: (AppLanguage) -> Unit) {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val context = LocalContext.current
+    val firebaseReady = remember(context) { isFirebaseInitialized(context) }
+    var currentUser by remember(firebaseReady) {
+        mutableStateOf(
+            if (firebaseReady) runCatching { Firebase.auth.currentUser }.getOrNull() else null
+        )
+    }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    if (firebaseReady) {
+        DisposableEffect(Unit) {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+            }
+            Firebase.auth.addAuthStateListener(listener)
+            onDispose { Firebase.auth.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     val user = currentUser
-    if (user == null) {
+    if (!firebaseReady || user == null) {
         AuthScreen(
-            onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+            firebaseReady = firebaseReady,
+            onAuthSuccess = {
+                if (firebaseReady) {
+                    currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+                }
+            },
             onSelectLanguage = onSelectLanguage,
         )
     } else {
@@ -177,7 +191,9 @@ private fun SouqnaMainShell(
     val navController = rememberNavController()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val strings = LocalAppStrings.current
 
