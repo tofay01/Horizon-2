@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -151,6 +153,7 @@ fun GoogleSignInButton(
     onAuthError: (String) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onAuthCancelled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -174,7 +177,10 @@ fun GoogleSignInButton(
                     onAuthError(msg)
                 },
                 scope = scope,
-                onAuthCancelled = { isLoading = false },
+                onAuthCancelled = {
+                    isLoading = false
+                    onAuthCancelled()
+                },
             )
         },
         enabled = enabled && !isLoading,
@@ -214,6 +220,103 @@ fun GoogleSignInButton(
     }
 }
 
+@Composable
+fun GoogleBrowserSignInButton(
+    onAuthSuccess: () -> Unit,
+    onAuthError: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isLoading by remember { mutableStateOf(false) }
+
+    OutlinedButton(
+        onClick = {
+            isLoading = true
+            signInWithGoogleBrowser(
+                context = context,
+                scope = scope,
+                onAuthSuccess = {
+                    isLoading = false
+                    onAuthSuccess()
+                },
+                onAuthError = { msg ->
+                    isLoading = false
+                    onAuthError(msg)
+                },
+            )
+        },
+        enabled = enabled && !isLoading,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag("google_browser_sign_in_button"),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.Public,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = com.example.ui.i18n.LocalAppStrings.current.signInWithBrowser,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+private suspend fun performWebGoogleOAuth(activity: Activity): Boolean {
+    val provider = OAuthProvider.newBuilder("google.com")
+        .setScopes(listOf("email", "profile"))
+        .build()
+    val pending = Firebase.auth.pendingAuthResult
+    if (pending != null) {
+        pending.await()
+    } else {
+        Firebase.auth.startActivityForSignInWithProvider(activity, provider).await()
+    }
+    return Firebase.auth.currentUser != null
+}
+
+fun signInWithGoogleBrowser(
+    context: Context,
+    scope: CoroutineScope,
+    onAuthSuccess: () -> Unit,
+    onAuthError: (String) -> Unit,
+) {
+    if (!isFirebaseInitialized(context)) {
+        onAuthError("Firebase is not configured in this build.")
+        return
+    }
+    val activity = context as? Activity ?: run {
+        onAuthError("Activity context required for Google Sign-In.")
+        return
+    }
+    scope.launch {
+        try {
+            if (performWebGoogleOAuth(activity)) {
+                onAuthSuccess()
+            } else {
+                onAuthError("Google Sign-In did not create an active session.")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(AUTH_TAG, "Google browser OAuth sign-in failed", e)
+            onAuthError(e.localizedMessage ?: "Google Sign-In failed")
+        }
+    }
+}
+
 fun onGoogleSignInClicked(
     context: Context,
     credentialManager: CredentialManager?,
@@ -231,22 +334,11 @@ fun onGoogleSignInClicked(
         return
     }
 
-    suspend fun launchWebGoogleFallback(): Boolean {
-        val provider = OAuthProvider.newBuilder("google.com").build()
-        val pending = Firebase.auth.pendingAuthResult
-        if (pending != null) {
-            pending.await()
-        } else {
-            Firebase.auth.startActivityForSignInWithProvider(activity, provider).await()
-        }
-        return Firebase.auth.currentUser != null
-    }
-
     val clientId = resolveDefaultWebClientId(context)
     if (credentialManager == null || clientId == null) {
         scope.launch {
             try {
-                if (launchWebGoogleFallback()) {
+                if (performWebGoogleOAuth(activity)) {
                     onAuthSuccess()
                 } else {
                     onAuthError("Google Sign-In did not create an active session.")
@@ -282,11 +374,36 @@ fun onGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w(AUTH_TAG, "Google Sign-In cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val errMsg = e.message?.lowercase().orEmpty()
+            val isPlayServicesFailure = errMsg.contains("reauth") ||
+                errMsg.contains("16") ||
+                errMsg.contains("28444") ||
+                errMsg.contains("developer") ||
+                errMsg.contains("failed") ||
+                errMsg.contains("error") ||
+                errMsg.contains("unavailable") ||
+                errMsg.contains("configured") ||
+                errMsg.contains("caller")
+            if (isPlayServicesFailure) {
+                try {
+                    if (performWebGoogleOAuth(activity)) {
+                        onAuthSuccess()
+                    } else {
+                        onAuthError("Google Sign-In did not create an active session.")
+                    }
+                } catch (fallbackError: CancellationException) {
+                    throw fallbackError
+                } catch (fallbackError: Exception) {
+                    Log.e(AUTH_TAG, "Google web fallback sign-in failed", fallbackError)
+                    onAuthError(fallbackError.localizedMessage ?: "Google Sign-In failed")
+                }
+            } else {
+                onAuthCancelled()
+            }
         } catch (e: GetCredentialException) {
             Log.w(AUTH_TAG, "CredentialManager failed (${e.javaClass.simpleName}), using web fallback", e)
             try {
-                if (launchWebGoogleFallback()) {
+                if (performWebGoogleOAuth(activity)) {
                     onAuthSuccess()
                 } else {
                     onAuthError("Google Sign-In did not create an active session.")

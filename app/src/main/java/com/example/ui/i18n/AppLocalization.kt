@@ -204,6 +204,8 @@ data class AppStrings(
     val createProfileContinueBtn: String,
     val createProfileSkipBtn: String,
     val validationProfileName: String,
+    val signInWithBrowser: String,
+    val signInCancelledHint: String,
 )
 
 val FrenchStrings = AppStrings(
@@ -355,6 +357,8 @@ val FrenchStrings = AppStrings(
     createProfileContinueBtn = "Créer mon profil et accéder au marché",
     createProfileSkipBtn = "Compléter plus tard",
     validationProfileName = "Veuillez saisir votre nom ou le nom de votre boutique.",
+    signInWithBrowser = "Se connecter via le navigateur",
+    signInCancelledHint = "La connexion Google a été interrompue ou refusée par cet appareil. Essayez l'option « Se connecter via le navigateur » ci-dessous.",
 )
 
 val EnglishStrings = AppStrings(
@@ -506,6 +510,8 @@ val EnglishStrings = AppStrings(
     createProfileContinueBtn = "Create profile & enter market",
     createProfileSkipBtn = "Complete later",
     validationProfileName = "Please enter your display name or shop name.",
+    signInWithBrowser = "Sign in via browser",
+    signInCancelledHint = "Google Sign-In was cancelled or blocked on this device. Try \"Sign in via browser\" below.",
 )
 
 val ArabicStrings = AppStrings(
@@ -657,6 +663,8 @@ val ArabicStrings = AppStrings(
     createProfileContinueBtn = "إنشاء البروفايل والدخول للسوق",
     createProfileSkipBtn = "التخطي الآن",
     validationProfileName = "يرجى إدخال الاسم المعروض أو اسم متجرك.",
+    signInWithBrowser = "تسجيل الدخول عبر المتصفح",
+    signInCancelledHint = "تعذّر إكمال التسجيل بالنافذة السريعة. جرّب زر «تسجيل الدخول عبر المتصفح» بالأسفل.",
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

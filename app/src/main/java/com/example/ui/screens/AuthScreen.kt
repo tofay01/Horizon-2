@@ -52,6 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.auth.GoogleBrowserSignInButton
 import com.example.auth.GoogleSignInButton
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.consumePendingAuthResult
@@ -254,6 +255,18 @@ fun AuthScreen(
                 }
 
                 GoogleSignInButton(
+                    enabled = firebaseReady,
+                    onAuthSuccess = {
+                        errorMessage = null
+                        onAuthSuccess()
+                    },
+                    onAuthError = { msg -> errorMessage = msg },
+                    onAuthCancelled = { errorMessage = strings.signInCancelledHint },
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                GoogleBrowserSignInButton(
                     enabled = firebaseReady,
                     onAuthSuccess = {
                         errorMessage = null
