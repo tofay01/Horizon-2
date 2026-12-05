@@ -74,7 +74,7 @@ import com.example.ui.UiState
 import com.example.ui.components.ListingImage
 import com.example.ui.components.RatingBadge
 import com.example.ui.components.ReviewDialog
-import com.example.ui.components.formatLocalizedPrice
+import com.example.ui.components.formatListingOfferHeadline
 import com.example.ui.components.formatTimestampLabel
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LanguageSelectorBar
@@ -291,14 +291,49 @@ fun ListingDetailScreen(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                         )
                                     }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    ) {
+                                        Text(
+                                            text = listing.offerTypeEnum().localizedLabel(strings),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        )
+                                    }
                                 }
 
                                 Text(
-                                    text = formatLocalizedPrice(listing.price, strings),
+                                    text = formatListingOfferHeadline(listing, strings),
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
                                 )
+
+                                if (listing.exchangeWanted.isNotBlank()) {
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                                        ),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Column(modifier = Modifier.padding(14.dp)) {
+                                            Text(
+                                                text = strings.exchangeWantedSectionTitle,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = listing.exchangeWanted,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            )
+                                        }
+                                    }
+                                }
 
                                 Text(
                                     text = listing.title,
@@ -627,7 +662,7 @@ fun ProfileScreen(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
-                                            text = "${formatLocalizedPrice(item.price, strings)} • ${item.statusEnum().localizedLabel(strings)}",
+                                            text = "${formatListingOfferHeadline(item, strings)} • ${item.statusEnum().localizedLabel(strings)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (isSold) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                         )
@@ -829,7 +864,7 @@ fun SellerProfileScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                                 Text(
-                                    text = formatLocalizedPrice(item.price, strings),
+                                    text = formatListingOfferHeadline(item, strings),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,

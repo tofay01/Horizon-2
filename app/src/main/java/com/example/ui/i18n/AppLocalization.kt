@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.ListingCategory
 import com.example.model.ListingCondition
+import com.example.model.ListingOfferType
 import com.example.model.ListingStatus
 import java.util.Locale
 
@@ -189,6 +190,20 @@ data class AppStrings(
     val msgListingDeleted: String,
     val msgProfileSaved: String,
     val msgReviewSubmitted: String,
+    val offerTypeLabel: String,
+    val offerSale: String,
+    val offerExchange: String,
+    val offerSaleOrExchange: String,
+    val offerFree: String,
+    val exchangeWantedLabel: String,
+    val exchangeWantedHint: String,
+    val exchangeWantedSectionTitle: String,
+    val createProfileBadge: String,
+    val createProfileTitle: String,
+    val createProfileSubtitle: String,
+    val createProfileContinueBtn: String,
+    val createProfileSkipBtn: String,
+    val validationProfileName: String,
 )
 
 val FrenchStrings = AppStrings(
@@ -326,6 +341,20 @@ val FrenchStrings = AppStrings(
     msgListingDeleted = "Annonce supprimée",
     msgProfileSaved = "Profil mis à jour",
     msgReviewSubmitted = "Merci ! Votre évaluation a été enregistrée",
+    offerTypeLabel = "Type d'annonce",
+    offerSale = "Vente",
+    offerExchange = "Échange",
+    offerSaleOrExchange = "Vente ou échange",
+    offerFree = "Gratuit",
+    exchangeWantedLabel = "Contre quoi souhaitez-vous échanger ? (optionnel)",
+    exchangeWantedHint = "Ex : Vélo, tablette, appareil photo...",
+    exchangeWantedSectionTitle = "Échange souhaité contre",
+    createProfileBadge = "Nouveau compte Horizon",
+    createProfileTitle = "Créez votre profil",
+    createProfileSubtitle = "Présentez-vous aux acheteurs et vendeurs de votre ville pour publier vos annonces de vente ou d'échange.",
+    createProfileContinueBtn = "Créer mon profil et accéder au marché",
+    createProfileSkipBtn = "Compléter plus tard",
+    validationProfileName = "Veuillez saisir votre nom ou le nom de votre boutique.",
 )
 
 val EnglishStrings = AppStrings(
@@ -463,6 +492,20 @@ val EnglishStrings = AppStrings(
     msgListingDeleted = "Listing deleted",
     msgProfileSaved = "Profile saved",
     msgReviewSubmitted = "Review submitted, thank you!",
+    offerTypeLabel = "Listing type",
+    offerSale = "For Sale",
+    offerExchange = "Exchange",
+    offerSaleOrExchange = "Sale or Exchange",
+    offerFree = "Free",
+    exchangeWantedLabel = "What would you like in exchange? (optional)",
+    exchangeWantedHint = "e.g. Bicycle, tablet, camera...",
+    exchangeWantedSectionTitle = "Open to exchange for",
+    createProfileBadge = "New Horizon Account",
+    createProfileTitle = "Create your profile",
+    createProfileSubtitle = "Set your name and city so local neighbors can trust you when buying, selling, or exchanging items.",
+    createProfileContinueBtn = "Create profile & enter market",
+    createProfileSkipBtn = "Complete later",
+    validationProfileName = "Please enter your display name or shop name.",
 )
 
 val ArabicStrings = AppStrings(
@@ -600,6 +643,20 @@ val ArabicStrings = AppStrings(
     msgListingDeleted = "تم حذف الإعلان بنجاح",
     msgProfileSaved = "تم حفظ بيانات حسابك",
     msgReviewSubmitted = "تم إرسال تقييمك بنجاح، شكراً لمشاركتك!",
+    offerTypeLabel = "نوع الإعلان",
+    offerSale = "للبيع",
+    offerExchange = "للتبادل",
+    offerSaleOrExchange = "بيع أو تبادل",
+    offerFree = "مجاني",
+    exchangeWantedLabel = "ماذا تريد مقابل التبادل؟ (اختياري)",
+    exchangeWantedHint = "مثال: هاتف، دراجة، شاشة، أو عرض مناسب...",
+    exchangeWantedSectionTitle = "المطلوب في التبادل",
+    createProfileBadge = "حساب جديد في Horizon",
+    createProfileTitle = "أنشئ ملفك الشخصي",
+    createProfileSubtitle = "أضف اسمك ومدينتك ليتمكن الآخرون من الوثوق بك والتواصل معك لنشر إعلانات البيع أو التبادل.",
+    createProfileContinueBtn = "إنشاء البروفايل والدخول للسوق",
+    createProfileSkipBtn = "التخطي الآن",
+    validationProfileName = "يرجى إدخال الاسم المعروض أو اسم متجرك.",
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {
@@ -628,6 +685,13 @@ fun ListingCondition.localizedLabel(strings: AppStrings): String = when (this) {
 fun ListingStatus.localizedLabel(strings: AppStrings): String = when (this) {
     ListingStatus.ACTIVE -> strings.statusActive
     ListingStatus.SOLD -> strings.statusSold
+}
+
+fun ListingOfferType.localizedLabel(strings: AppStrings): String = when (this) {
+    ListingOfferType.SALE -> strings.offerSale
+    ListingOfferType.EXCHANGE -> strings.offerExchange
+    ListingOfferType.SALE_OR_EXCHANGE -> strings.offerSaleOrExchange
+    ListingOfferType.FREE -> strings.offerFree
 }
 
 @Composable

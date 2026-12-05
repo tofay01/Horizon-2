@@ -10,6 +10,7 @@
         "city": { "type": "string", "description": "Primary city for local buying and selling." },
         "bio": { "type": "string", "description": "Optional short bio for sellers/small businesses." },
         "avatarUrl": { "type": "string", "description": "Optional Google profile photo URL." },
+        "profileCompleted": { "type": "boolean", "description": "Whether the user completed profile onboarding." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
       },
@@ -28,6 +29,8 @@
         "currency": { "type": "string", "description": "Currency symbol or code." },
         "category": { "type": "string", "enum": ["FURNITURE", "ELECTRONICS", "FASHION", "HOME_TOOLS", "SMALL_BUSINESS"] },
         "condition": { "type": "string", "enum": ["NEW", "USED", "HANDMADE"] },
+        "offerType": { "type": "string", "enum": ["SALE", "EXCHANGE", "SALE_OR_EXCHANGE", "FREE"] },
+        "exchangeWanted": { "type": "string", "description": "Optional item or service desired in exchange." },
         "city": { "type": "string", "description": "City where the item is located." },
         "status": { "type": "string", "enum": ["ACTIVE", "SOLD"] },
         "imageData": { "type": "string", "description": "Optional compressed Base64 JPEG image string." },

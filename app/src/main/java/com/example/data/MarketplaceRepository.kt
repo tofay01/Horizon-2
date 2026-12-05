@@ -7,6 +7,7 @@ import com.example.model.Conversation
 import com.example.model.Listing
 import com.example.model.ListingCategory
 import com.example.model.ListingCondition
+import com.example.model.ListingOfferType
 import com.example.model.ListingStatus
 import com.example.model.UserProfile
 import com.example.model.UserReview
@@ -193,8 +194,9 @@ class MarketplaceRepository(
                 val payload = mapOf(
                     "userId" to uid,
                     "displayName" to safeName,
-                    "city" to "الرياض",
+                    "city" to "Riyad",
                     "avatarUrl" to avatarUrl?.take(500)?.takeIf { it.isNotBlank() },
+                    "profileCompleted" to false,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ).filterValues { it != null }
@@ -228,6 +230,7 @@ class MarketplaceRepository(
                 "displayName" to cleanName,
                 "city" to cleanCity,
                 "bio" to cleanBio,
+                "profileCompleted" to true,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             db.collection("users").document(uid).update(updates).await()
@@ -247,16 +250,19 @@ class MarketplaceRepository(
         price: Double,
         category: ListingCategory,
         condition: ListingCondition,
+        offerType: ListingOfferType = ListingOfferType.SALE,
+        exchangeWanted: String = "",
         city: String,
         imageData: String?,
     ): Result<String> {
         var path = "listings"
         return try {
             val uid = requireUserId()
-            val cleanSeller = sellerName.trim().ifBlank { "بائع" }.take(60)
+            val cleanSeller = sellerName.trim().ifBlank { "Horizon" }.take(60)
             val cleanTitle = title.trim()
             val cleanDesc = description.trim()
             val cleanCity = city.trim()
+            val cleanExchange = exchangeWanted.trim().take(150)
 
             require(cleanTitle.length in 2..80) { "عنوان المنتج يجب أن يكون بين 2 و 80 حرفاً" }
             require(cleanDesc.length in 5..1000) { "وصف المنتج يجب أن يكون 5 أحرف على الأقل" }
@@ -277,6 +283,8 @@ class MarketplaceRepository(
                 "currency" to "ر.س",
                 "category" to category.name,
                 "condition" to condition.name,
+                "offerType" to offerType.name,
+                "exchangeWanted" to cleanExchange.takeIf { it.isNotBlank() },
                 "city" to cleanCity,
                 "status" to ListingStatus.ACTIVE.name,
                 "imageData" to imageData?.takeIf { it.isNotBlank() },

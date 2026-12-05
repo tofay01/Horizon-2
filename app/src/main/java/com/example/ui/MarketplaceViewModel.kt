@@ -9,6 +9,7 @@ import com.example.model.Conversation
 import com.example.model.Listing
 import com.example.model.ListingCategory
 import com.example.model.ListingCondition
+import com.example.model.ListingOfferType
 import com.example.model.ListingStatus
 import com.example.model.SellerRatingSummary
 import com.example.model.UserProfile
@@ -60,6 +61,7 @@ data class ExploreFilterState(
     val selectedCategory: ListingCategory? = null,
     val selectedCity: String? = null,
     val selectedCondition: ListingCondition? = null,
+    val selectedOfferType: ListingOfferType? = null,
 )
 
 class MarketplaceViewModel(
@@ -124,6 +126,7 @@ class MarketplaceViewModel(
                         val matchesQuery = q.isEmpty() ||
                             item.title.contains(q, ignoreCase = true) ||
                             item.description.contains(q, ignoreCase = true) ||
+                            item.exchangeWanted.contains(q, ignoreCase = true) ||
                             item.city.contains(q, ignoreCase = true) ||
                             item.sellerName.contains(q, ignoreCase = true)
                         val matchesCategory = filters.selectedCategory == null ||
@@ -132,7 +135,9 @@ class MarketplaceViewModel(
                             item.city.equals(filters.selectedCity, ignoreCase = true)
                         val matchesCondition = filters.selectedCondition == null ||
                             item.conditionEnum() == filters.selectedCondition
-                        matchesQuery && matchesCategory && matchesCity && matchesCondition
+                        val matchesOfferType = filters.selectedOfferType == null ||
+                            item.offerTypeEnum() == filters.selectedOfferType
+                        matchesQuery && matchesCategory && matchesCity && matchesCondition && matchesOfferType
                     }
                     UiState.Success(filtered)
                 }
@@ -173,6 +178,13 @@ class MarketplaceViewModel(
         )
     }
 
+    fun selectOfferType(offerType: ListingOfferType?) {
+        val current = _filterState.value.selectedOfferType
+        _filterState.value = _filterState.value.copy(
+            selectedOfferType = if (current == offerType) null else offerType
+        )
+    }
+
     fun clearFilters() {
         _filterState.value = ExploreFilterState()
     }
@@ -199,6 +211,8 @@ class MarketplaceViewModel(
         price: Double,
         category: ListingCategory,
         condition: ListingCondition,
+        offerType: ListingOfferType,
+        exchangeWanted: String,
         city: String,
         imageData: String?,
     ): Result<String> {
@@ -212,6 +226,8 @@ class MarketplaceViewModel(
             price = price,
             category = category,
             condition = condition,
+            offerType = offerType,
+            exchangeWanted = exchangeWanted,
             city = city,
             imageData = imageData,
         )

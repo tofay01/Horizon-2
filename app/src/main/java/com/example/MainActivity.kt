@@ -64,6 +64,7 @@ import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ChatDetailScreen
 import com.example.ui.screens.ChatsListScreen
+import com.example.ui.screens.CreateProfileScreen
 import com.example.ui.screens.ExploreScreen
 import com.example.ui.screens.ListingDetailScreen
 import com.example.ui.screens.ProfileScreen
@@ -175,10 +176,22 @@ fun AppContent(onSelectLanguage: (AppLanguage) -> Unit) {
                     }
                 },
             )
-            SouqnaMainShell(
-                viewModel = viewModel,
-                onSelectLanguage = onSelectLanguage,
-            )
+            val userProfile by viewModel.currentUserProfile.collectAsStateWithLifecycle()
+            val needsProfileSetup = userProfile?.let { !it.profileCompleted && it.bio.isBlank() } == true
+            if (needsProfileSetup) {
+                userProfile?.let { pendingProfile ->
+                    CreateProfileScreen(
+                        initialProfile = pendingProfile,
+                        onSaveProfile = viewModel::updateProfile,
+                        onSelectLanguage = onSelectLanguage,
+                    )
+                }
+            } else {
+                SouqnaMainShell(
+                    viewModel = viewModel,
+                    onSelectLanguage = onSelectLanguage,
+                )
+            }
         }
     }
 }
@@ -304,6 +317,7 @@ private fun SouqnaMainShell(
                             onSelectCategory = viewModel::selectCategory,
                             onSelectCity = viewModel::selectCity,
                             onSelectCondition = viewModel::selectCondition,
+                            onSelectOfferType = viewModel::selectOfferType,
                             onClearFilters = viewModel::clearFilters,
                             onListingClick = { id ->
                                 navController.navigate(NavRoutes.listingDetail(id))

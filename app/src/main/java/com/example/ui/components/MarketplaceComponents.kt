@@ -50,6 +50,7 @@ import com.example.data.ImageUtils
 import com.example.model.Listing
 import com.example.model.ListingCategory
 import com.example.model.ListingCondition
+import com.example.model.ListingOfferType
 import com.example.model.ListingStatus
 import com.example.model.SellerRatingSummary
 import com.example.ui.i18n.AppLanguage
@@ -67,6 +68,19 @@ fun formatLocalizedPrice(price: Double, strings: AppStrings): String {
         maximumFractionDigits = if (price % 1.0 == 0.0) 0 else 2
     }
     return "${formatter.format(price)} ${strings.currencySymbol}"
+}
+
+fun formatListingOfferHeadline(listing: Listing, strings: AppStrings): String {
+    return when (listing.offerTypeEnum()) {
+        ListingOfferType.SALE -> formatLocalizedPrice(listing.price, strings)
+        ListingOfferType.EXCHANGE -> strings.offerExchange
+        ListingOfferType.SALE_OR_EXCHANGE -> if (listing.price > 0.0) {
+            "${formatLocalizedPrice(listing.price, strings)} • ${strings.offerExchange}"
+        } else {
+            strings.offerSaleOrExchange
+        }
+        ListingOfferType.FREE -> strings.offerFree
+    }
 }
 
 fun formatTimestampLabel(timestamp: Timestamp?, language: AppLanguage, strings: AppStrings): String {
@@ -171,6 +185,7 @@ fun ListingCard(
     val strings = LocalAppStrings.current
     val category = listing.categoryEnum()
     val condition = listing.conditionEnum()
+    val offerType = listing.offerTypeEnum()
     val isSold = listing.statusEnum() == ListingStatus.SOLD
 
     Card(
@@ -219,6 +234,22 @@ fun ListingCard(
 
                 Surface(
                     modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp),
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                ) {
+                    Text(
+                        text = offerType.localizedLabel(strings),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(10.dp),
                     shape = RoundedCornerShape(50),
@@ -246,7 +277,7 @@ fun ListingCard(
 
             Column(modifier = Modifier.padding(14.dp)) {
                 Text(
-                    text = formatLocalizedPrice(listing.price, strings),
+                    text = formatListingOfferHeadline(listing, strings),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
@@ -259,6 +290,16 @@ fun ListingCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (listing.exchangeWanted.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "${strings.exchangeWantedSectionTitle}: ${listing.exchangeWanted}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = listing.description,

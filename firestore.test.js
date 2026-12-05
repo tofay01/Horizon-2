@@ -85,10 +85,11 @@ test("User profiles: owner create/update succeeds; cross-user update and list sc
     })
   );
 
-  // Partial update succeeds
+  // Partial update with profileCompleted succeeds
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
       city: "جدة",
+      profileCompleted: true,
       updatedAt: pastDate(1000),
     })
   );
@@ -130,7 +131,46 @@ test("Listings: Kotlin-aligned create, update, filtered queries, and security bo
       currency: "ر.س",
       category: "ELECTRONICS",
       condition: "USED",
+      offerType: "SALE_OR_EXCHANGE",
+      exchangeWanted: "سامسونج S24 أو جهاز لوحي",
       city: "الرياض",
+      status: "ACTIVE",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Pure exchange listing with price 0 succeeds; invalid offerType fails
+  await assertSucceeds(
+    bobDb.collection("listings").doc("listing_exchange").set({
+      sellerId: BOB_UID,
+      sellerName: "خالد",
+      title: "دراجة هوائية رياضية",
+      description: "بحالة ممتازة للتبادل فقط",
+      price: 0,
+      currency: "ر.س",
+      category: "SMALL_BUSINESS",
+      condition: "USED",
+      offerType: "EXCHANGE",
+      exchangeWanted: "ساعة ذكية",
+      city: "جدة",
+      status: "ACTIVE",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    bobDb.collection("listings").doc("listing_invalid_offer").set({
+      sellerId: BOB_UID,
+      sellerName: "خالد",
+      title: "إعلان غير صالح",
+      description: "نوع عرض غير مدعوم",
+      price: 0,
+      currency: "ر.س",
+      category: "FURNITURE",
+      condition: "USED",
+      offerType: "INVALID_TYPE",
+      city: "جدة",
       status: "ACTIVE",
       createdAt: created,
       updatedAt: created,

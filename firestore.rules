@@ -30,19 +30,20 @@ service cloud.firestore {
     // Entity Validation Helpers
     function isValidUserProfile(data) {
       return data.keys().hasAll(['userId', 'displayName', 'city', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['userId', 'displayName', 'city', 'bio', 'avatarUrl', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'displayName', 'city', 'bio', 'avatarUrl', 'profileCompleted', 'createdAt', 'updatedAt']) &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
              data.city is string && data.city.size() >= 0 && data.city.size() <= 50 &&
              (!('bio' in data) || (data.bio is string && data.bio.size() <= 250)) &&
              (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             (!('profileCompleted' in data) || (data.profileCompleted is bool)) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
 
     function isValidListing(data) {
       return data.keys().hasAll(['sellerId', 'sellerName', 'title', 'description', 'price', 'currency', 'category', 'condition', 'city', 'status', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['sellerId', 'sellerName', 'title', 'description', 'price', 'currency', 'category', 'condition', 'city', 'status', 'imageData', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['sellerId', 'sellerName', 'title', 'description', 'price', 'currency', 'category', 'condition', 'offerType', 'exchangeWanted', 'city', 'status', 'imageData', 'createdAt', 'updatedAt']) &&
              data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
              data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 60 &&
              data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
@@ -51,6 +52,8 @@ service cloud.firestore {
              data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10 &&
              data.category in ['FURNITURE', 'ELECTRONICS', 'FASHION', 'HOME_TOOLS', 'SMALL_BUSINESS'] &&
              data.condition in ['NEW', 'USED', 'HANDMADE'] &&
+             (!('offerType' in data) || data.offerType in ['SALE', 'EXCHANGE', 'SALE_OR_EXCHANGE', 'FREE']) &&
+             (!('exchangeWanted' in data) || (data.exchangeWanted is string && data.exchangeWanted.size() <= 150)) &&
              data.city is string && data.city.size() >= 2 && data.city.size() <= 50 &&
              data.status in ['ACTIVE', 'SOLD'] &&
              (!('imageData' in data) || (data.imageData is string && data.imageData.size() <= 350000)) &&
@@ -119,7 +122,7 @@ service cloud.firestore {
                        isValidUserProfile(incoming()) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'city', 'bio', 'avatarUrl', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'city', 'bio', 'avatarUrl', 'profileCompleted', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
     }
@@ -146,7 +149,7 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'title', 'description', 'price', 'currency', 'category',
-                         'condition', 'city', 'status', 'imageData', 'sellerName', 'updatedAt'
+                         'condition', 'offerType', 'exchangeWanted', 'city', 'status', 'imageData', 'sellerName', 'updatedAt'
                        ]);
 
       allow delete: if isSignedIn() && isValidId(listingId) && existing().sellerId == request.auth.uid;

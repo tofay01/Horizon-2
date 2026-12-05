@@ -61,6 +61,7 @@ import com.example.R
 import com.example.model.Listing
 import com.example.model.ListingCategory
 import com.example.model.ListingCondition
+import com.example.model.ListingOfferType
 import com.example.model.SellerRatingSummary
 import com.example.ui.ExploreFilterState
 import com.example.ui.UiState
@@ -82,6 +83,7 @@ fun ExploreScreen(
     onSelectCategory: (ListingCategory?) -> Unit,
     onSelectCity: (String?) -> Unit,
     onSelectCondition: (ListingCondition?) -> Unit,
+    onSelectOfferType: (ListingOfferType?) -> Unit,
     onClearFilters: () -> Unit,
     onListingClick: (String) -> Unit,
     onPublishClick: () -> Unit,
@@ -303,6 +305,27 @@ fun ExploreScreen(
                                     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
                                 ),
                                 modifier = Modifier.testTag("category_chip_${cat.name}"),
+                            )
+                        }
+                    }
+
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(ListingOfferType.entries) { offer ->
+                            FilterChip(
+                                selected = filterState.selectedOfferType == offer,
+                                onClick = { onSelectOfferType(offer) },
+                                label = { Text(offer.localizedLabel(strings)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = offer.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                modifier = Modifier.testTag("offer_chip_${offer.name}"),
                             )
                         }
                     }

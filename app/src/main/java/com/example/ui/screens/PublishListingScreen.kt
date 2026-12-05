@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.ImageUtils
 import com.example.model.ListingCategory
 import com.example.model.ListingCondition
+import com.example.model.ListingOfferType
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.i18n.localizedLabel
 import kotlinx.coroutines.launch
@@ -72,6 +73,8 @@ fun PublishListingScreen(
         price: Double,
         category: ListingCategory,
         condition: ListingCondition,
+        offerType: ListingOfferType,
+        exchangeWanted: String,
         city: String,
         imageData: String?,
     ) -> Result<String>,
@@ -84,10 +87,12 @@ fun PublishListingScreen(
 
     var title by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
+    var exchangeWanted by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var city by remember(defaultCity, strings.defaultCity) {
         mutableStateOf(defaultCity.ifBlank { strings.defaultCity })
     }
+    var selectedOfferType by remember { mutableStateOf(ListingOfferType.SALE) }
     var selectedCategory by remember { mutableStateOf(ListingCategory.FURNITURE) }
     var selectedCondition by remember { mutableStateOf(ListingCondition.USED) }
     var encodedImage by remember { mutableStateOf<String?>(null) }
@@ -237,6 +242,38 @@ fun PublishListingScreen(
                 }
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = strings.offerTypeLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ListingOfferType.entries.forEach { offer ->
+                        FilterChip(
+                            selected = selectedOfferType == offer,
+                            onClick = { selectedOfferType = offer },
+                            label = { Text(offer.localizedLabel(strings)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = offer.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            modifier = Modifier.testTag("publish_offer_${offer.name}"),
+                        )
+                    }
+                }
+            }
+
             OutlinedTextField(
                 value = title,
                 onValueChange = { if (it.length <= 80) title = it },
@@ -248,21 +285,36 @@ fun PublishListingScreen(
                     .testTag("listing_title_input"),
             )
 
-            OutlinedTextField(
-                value = priceText,
-                onValueChange = { input ->
-                    if (input.all { it.isDigit() || it == '.' }) {
-                        priceText = input
-                    }
-                },
-                label = { Text(strings.priceLabel) },
-                placeholder = { Text(strings.priceHint) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("listing_price_input"),
-            )
+            if (selectedOfferType == ListingOfferType.SALE || selectedOfferType == ListingOfferType.SALE_OR_EXCHANGE) {
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { input ->
+                        if (input.all { it.isDigit() || it == '.' }) {
+                            priceText = input
+                        }
+                    },
+                    label = { Text(strings.priceLabel) },
+                    placeholder = { Text(strings.priceHint) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("listing_price_input"),
+                )
+            }
+
+            if (selectedOfferType == ListingOfferType.EXCHANGE || selectedOfferType == ListingOfferType.SALE_OR_EXCHANGE) {
+                OutlinedTextField(
+                    value = exchangeWanted,
+                    onValueChange = { if (it.length <= 150) exchangeWanted = it },
+                    label = { Text(strings.exchangeWantedLabel) },
+                    placeholder = { Text(strings.exchangeWantedHint) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("listing_exchange_wanted_input"),
+                )
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -378,11 +430,17 @@ fun PublishListingScreen(
                     val cleanTitle = title.trim()
                     val cleanDesc = description.trim()
                     val cleanCity = city.trim()
-                    val parsedPrice = priceText.toDoubleOrNull()
+                    val cleanExchange = exchangeWanted.trim()
+                    val needsPrice = selectedOfferType == ListingOfferType.SALE
+                    val parsedPrice = when (selectedOfferType) {
+                        ListingOfferType.EXCHANGE, ListingOfferType.FREE -> 0.0
+                        ListingOfferType.SALE_OR_EXCHANGE -> priceText.trim().ifBlank { "0" }.toDoubleOrNull()
+                        ListingOfferType.SALE -> priceText.toDoubleOrNull()
+                    }
 
                     validationError = when {
                         cleanTitle.length < 2 -> strings.validationTitle
-                        parsedPrice == null || parsedPrice < 0.0 -> strings.validationPrice
+                        parsedPrice == null || parsedPrice < 0.0 || (needsPrice && parsedPrice <= 0.0) -> strings.validationPrice
                         cleanCity.length < 2 -> strings.validationCity
                         cleanDesc.length < 5 -> strings.validationDescription
                         else -> null
@@ -397,6 +455,8 @@ fun PublishListingScreen(
                             parsedPrice,
                             selectedCategory,
                             selectedCondition,
+                            selectedOfferType,
+                            cleanExchange,
                             cleanCity,
                             encodedImage,
                         )
@@ -404,6 +464,7 @@ fun PublishListingScreen(
                         result.onSuccess { newId ->
                             title = ""
                             priceText = ""
+                            exchangeWanted = ""
                             description = ""
                             encodedImage = null
                             onPublishedSuccess(newId)

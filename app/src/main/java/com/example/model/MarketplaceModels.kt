@@ -2,11 +2,14 @@ package com.example.model
 
 import androidx.annotation.Keep
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Chair
 import androidx.compose.material.icons.rounded.Checkroom
 import androidx.compose.material.icons.rounded.Kitchen
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
@@ -50,6 +53,18 @@ enum class ListingStatus(val arabicLabel: String) {
     }
 }
 
+enum class ListingOfferType(val icon: ImageVector) {
+    SALE(Icons.Rounded.Sell),
+    EXCHANGE(Icons.Rounded.SwapHoriz),
+    SALE_OR_EXCHANGE(Icons.Rounded.SwapHoriz),
+    FREE(Icons.Rounded.CardGiftcard);
+
+    companion object {
+        fun safeFrom(raw: String?): ListingOfferType =
+            entries.firstOrNull { it.name == raw } ?: SALE
+    }
+}
+
 val DefaultMarketplaceCities = listOf(
     "الرياض",
     "جدة",
@@ -72,6 +87,7 @@ data class UserProfile(
     val city: String = "الرياض",
     val bio: String = "",
     val avatarUrl: String = "",
+    val profileCompleted: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
@@ -88,6 +104,8 @@ data class Listing(
     val currency: String = "ر.س",
     val category: String = ListingCategory.FURNITURE.name,
     val condition: String = ListingCondition.USED.name,
+    val offerType: String = ListingOfferType.SALE.name,
+    val exchangeWanted: String = "",
     val city: String = "الرياض",
     val status: String = ListingStatus.ACTIVE.name,
     val imageData: String = "",
@@ -97,6 +115,7 @@ data class Listing(
     fun categoryEnum(): ListingCategory = ListingCategory.safeFrom(category)
     fun conditionEnum(): ListingCondition = ListingCondition.safeFrom(condition)
     fun statusEnum(): ListingStatus = ListingStatus.safeFrom(status)
+    fun offerTypeEnum(): ListingOfferType = ListingOfferType.safeFrom(offerType)
 }
 
 @Keep
