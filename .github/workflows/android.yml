@@ -51,7 +51,17 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
-          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep SHA1 || true
+          FINGERPRINTS="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true)"
+          printf '%s\n' "$FINGERPRINTS"
+          {
+            echo "### Signing Certificate Fingerprints"
+            echo '```'
+            printf '%s\n' "$FINGERPRINTS"
+            echo '```'
+            if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+              echo "> **Note:** \`DEBUG_KEYSTORE_BASE64\` secret is not set, so a temporary keystore was generated for this run. Add the SHA1/SHA256 above to Firebase Console for this APK, or save a fixed keystore in \`DEBUG_KEYSTORE_BASE64\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Restore google-services.json if provided in Secrets
         env:
