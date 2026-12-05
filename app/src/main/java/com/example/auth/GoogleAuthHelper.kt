@@ -66,6 +66,35 @@ private fun resolveDefaultWebClientId(context: Context): String? {
 fun isFirebaseInitialized(context: Context): Boolean =
     runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
 
+fun consumePendingAuthResult(
+    context: Context,
+    scope: CoroutineScope,
+    onAuthSuccess: () -> Unit,
+    onAuthError: (String) -> Unit,
+) {
+    if (!isFirebaseInitialized(context)) return
+    if (runCatching { Firebase.auth.currentUser }.getOrNull() != null) {
+        onAuthSuccess()
+        return
+    }
+    val pending = runCatching { Firebase.auth.pendingAuthResult }.getOrNull() ?: return
+    scope.launch {
+        try {
+            pending.await()
+            if (Firebase.auth.currentUser != null) {
+                onAuthSuccess()
+            } else {
+                onAuthError("Sign-in completed without an active user session.")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(AUTH_TAG, "Pending Google auth result failed", e)
+            onAuthError(e.localizedMessage ?: "Google Sign-In failed")
+        }
+    }
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager?,
@@ -100,7 +129,11 @@ fun attemptAutoSignIn(
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                onAuthSuccess()
+                if (Firebase.auth.currentUser != null) {
+                    onAuthSuccess()
+                } else {
+                    onUnauthenticated()
+                }
             } else {
                 onUnauthenticated()
             }
@@ -198,7 +231,7 @@ fun onGoogleSignInClicked(
         return
     }
 
-    suspend fun launchWebGoogleFallback() {
+    suspend fun launchWebGoogleFallback(): Boolean {
         val provider = OAuthProvider.newBuilder("google.com").build()
         val pending = Firebase.auth.pendingAuthResult
         if (pending != null) {
@@ -206,14 +239,18 @@ fun onGoogleSignInClicked(
         } else {
             Firebase.auth.startActivityForSignInWithProvider(activity, provider).await()
         }
+        return Firebase.auth.currentUser != null
     }
 
     val clientId = resolveDefaultWebClientId(context)
     if (credentialManager == null || clientId == null) {
         scope.launch {
             try {
-                launchWebGoogleFallback()
-                onAuthSuccess()
+                if (launchWebGoogleFallback()) {
+                    onAuthSuccess()
+                } else {
+                    onAuthError("Google Sign-In did not create an active session.")
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -235,7 +272,11 @@ fun onGoogleSignInClicked(
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                onAuthSuccess()
+                if (Firebase.auth.currentUser != null) {
+                    onAuthSuccess()
+                } else {
+                    onAuthError("Google Sign-In did not create an active session.")
+                }
             } else {
                 onAuthError("Unexpected credential type.")
             }
@@ -245,8 +286,11 @@ fun onGoogleSignInClicked(
         } catch (e: GetCredentialException) {
             Log.w(AUTH_TAG, "CredentialManager failed (${e.javaClass.simpleName}), using web fallback", e)
             try {
-                launchWebGoogleFallback()
-                onAuthSuccess()
+                if (launchWebGoogleFallback()) {
+                    onAuthSuccess()
+                } else {
+                    onAuthError("Google Sign-In did not create an active session.")
+                }
             } catch (fallbackError: CancellationException) {
                 throw fallbackError
             } catch (fallbackError: Exception) {

@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,13 +48,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.auth.GoogleSignInButton
 import com.example.auth.attemptAutoSignIn
+import com.example.auth.consumePendingAuthResult
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LanguageSelectorBar
 import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.i18n.LocalAppStrings
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 @Composable
 fun AuthScreen(
@@ -63,7 +70,9 @@ fun AuthScreen(
     firebaseReady: Boolean = true,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
     val credentialManager = remember(context) {
         runCatching { CredentialManager.create(context) }.getOrNull()
     }
@@ -72,15 +81,57 @@ fun AuthScreen(
     val strings = LocalAppStrings.current
     val currentLanguage = LocalAppLanguage.current
 
+    val displayNotice = when {
+        !firebaseReady -> strings.firebaseNotConfiguredNotice
+        else -> errorMessage
+    }
+
+    LaunchedEffect(displayNotice) {
+        if (displayNotice != null) {
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, firebaseReady) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && firebaseReady) {
+                consumePendingAuthResult(
+                    context = context,
+                    scope = scope,
+                    onAuthSuccess = {
+                        errorMessage = null
+                        onAuthSuccess()
+                    },
+                    onAuthError = { msg -> errorMessage = msg },
+                )
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(firebaseReady, credentialManager) {
-        if (firebaseReady && credentialManager != null) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = onAuthSuccess,
-                onUnauthenticated = {},
-                scope = scope,
-            )
+        if (firebaseReady) {
+            val hasPending = runCatching { Firebase.auth.pendingAuthResult != null }.getOrDefault(false)
+            if (hasPending) {
+                consumePendingAuthResult(
+                    context = context,
+                    scope = scope,
+                    onAuthSuccess = {
+                        errorMessage = null
+                        onAuthSuccess()
+                    },
+                    onAuthError = { msg -> errorMessage = msg },
+                )
+            } else if (credentialManager != null) {
+                attemptAutoSignIn(
+                    context = context,
+                    credentialManager = credentialManager,
+                    onAuthSuccess = onAuthSuccess,
+                    onUnauthenticated = {},
+                    scope = scope,
+                )
+            }
         }
     }
 
@@ -102,7 +153,7 @@ fun AuthScreen(
             modifier = Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 24.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
@@ -184,10 +235,6 @@ fun AuthScreen(
                     .padding(top = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val displayNotice = when {
-                    !firebaseReady -> strings.firebaseNotConfiguredNotice
-                    else -> errorMessage
-                }
                 if (displayNotice != null) {
                     Card(
                         colors = CardDefaults.cardColors(
