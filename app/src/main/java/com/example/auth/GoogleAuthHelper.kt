@@ -2,7 +2,10 @@ package com.example.auth
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import java.security.MessageDigest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,6 +71,34 @@ private fun resolveDefaultWebClientId(context: Context): String? {
 fun isFirebaseInitialized(context: Context): Boolean =
     runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
 
+@Suppress("DEPRECATION")
+private fun readApkSha1(context: Context): String {
+    return runCatching {
+        val pm = context.packageManager
+        val pkgName = context.packageName
+        val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(pkgName, PackageManager.GET_SIGNING_CERTIFICATES)
+            val signingInfo = info.signingInfo
+            if (signingInfo == null) null
+            else if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners
+            else signingInfo.signingCertificateHistory
+        } else {
+            pm.getPackageInfo(pkgName, PackageManager.GET_SIGNATURES).signatures
+        }
+        val firstCert = certs?.firstOrNull() ?: return "unavailable"
+        val digest = MessageDigest.getInstance("SHA-1").digest(firstCert.toByteArray())
+        digest.joinToString(":") { "%02X".format(it) }
+    }.getOrElse { "err:${it.javaClass.simpleName}" }
+}
+
+private fun formatAuthError(context: Context, message: String): String {
+    val app = runCatching { FirebaseApp.getInstance() }.getOrNull()
+    val projectId = app?.options?.projectId ?: "none"
+    val appId = app?.options?.applicationId ?: "none"
+    val sha1 = readApkSha1(context)
+    return "$message\n[pkg=${context.packageName} | proj=$projectId | app=$appId | sha1=$sha1]"
+}
+
 fun consumePendingAuthResult(
     context: Context,
     scope: CoroutineScope,
@@ -86,13 +117,13 @@ fun consumePendingAuthResult(
             if (Firebase.auth.currentUser != null) {
                 onAuthSuccess()
             } else {
-                onAuthError("Sign-in completed without an active user session.")
+                onAuthError(formatAuthError(context, "Sign-in completed without an active user session."))
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Pending Google auth result failed", e)
-            onAuthError(e.localizedMessage ?: "Google Sign-In failed")
+            onAuthError(formatAuthError(context, e.localizedMessage ?: "Google Sign-In failed"))
         }
     }
 }
@@ -306,13 +337,13 @@ fun signInWithGoogleBrowser(
             if (performWebGoogleOAuth(activity)) {
                 onAuthSuccess()
             } else {
-                onAuthError("Google Sign-In did not create an active session.")
+                onAuthError(formatAuthError(context, "Google Sign-In did not create an active session."))
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google browser OAuth sign-in failed", e)
-            onAuthError(e.localizedMessage ?: "Google Sign-In failed")
+            onAuthError(formatAuthError(context, e.localizedMessage ?: "Google Sign-In failed"))
         }
     }
 }
@@ -341,13 +372,13 @@ fun onGoogleSignInClicked(
                 if (performWebGoogleOAuth(activity)) {
                     onAuthSuccess()
                 } else {
-                    onAuthError("Google Sign-In did not create an active session.")
+                    onAuthError(formatAuthError(context, "Google Sign-In did not create an active session."))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(AUTH_TAG, "Google web fallback sign-in failed", e)
-                onAuthError(e.localizedMessage ?: "Google Sign-In failed")
+                onAuthError(formatAuthError(context, e.localizedMessage ?: "Google Sign-In failed"))
             }
         }
         return
@@ -367,10 +398,10 @@ fun onGoogleSignInClicked(
                 if (Firebase.auth.currentUser != null) {
                     onAuthSuccess()
                 } else {
-                    onAuthError("Google Sign-In did not create an active session.")
+                    onAuthError(formatAuthError(context, "Google Sign-In did not create an active session."))
                 }
             } else {
-                onAuthError("Unexpected credential type.")
+                onAuthError(formatAuthError(context, "Unexpected credential type."))
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w(AUTH_TAG, "Google Sign-In cancelled or dismissed: ${e.message}", e)
@@ -389,13 +420,13 @@ fun onGoogleSignInClicked(
                     if (performWebGoogleOAuth(activity)) {
                         onAuthSuccess()
                     } else {
-                        onAuthError("Google Sign-In did not create an active session.")
+                        onAuthError(formatAuthError(context, "Google Sign-In did not create an active session."))
                     }
                 } catch (fallbackError: CancellationException) {
                     throw fallbackError
                 } catch (fallbackError: Exception) {
                     Log.e(AUTH_TAG, "Google web fallback sign-in failed", fallbackError)
-                    onAuthError(fallbackError.localizedMessage ?: "Google Sign-In failed")
+                    onAuthError(formatAuthError(context, fallbackError.localizedMessage ?: "Google Sign-In failed"))
                 }
             } else {
                 onAuthCancelled()
@@ -406,19 +437,19 @@ fun onGoogleSignInClicked(
                 if (performWebGoogleOAuth(activity)) {
                     onAuthSuccess()
                 } else {
-                    onAuthError("Google Sign-In did not create an active session.")
+                    onAuthError(formatAuthError(context, "Google Sign-In did not create an active session."))
                 }
             } catch (fallbackError: CancellationException) {
                 throw fallbackError
             } catch (fallbackError: Exception) {
                 Log.e(AUTH_TAG, "Google web fallback sign-in failed", fallbackError)
-                onAuthError(fallbackError.localizedMessage ?: "Google Sign-In failed")
+                onAuthError(formatAuthError(context, fallbackError.localizedMessage ?: "Google Sign-In failed"))
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Google Sign-In failed")
+            onAuthError(formatAuthError(context, e.localizedMessage ?: "Google Sign-In failed"))
         }
     }
 }
